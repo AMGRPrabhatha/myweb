@@ -104,19 +104,13 @@ export default function Navbar() {
         </button>
       </div>
       
-      {/* Floating liquid glass navigation */}
-      <div
-        className={`${styles.glassShell} ${isScrolled ? styles.scrolled : ''} pointer-events-auto hidden xl:flex`}
-      >
-        
-        {/* ========================================================= */}
-        {/* 1. LEFT: Brand Logo                                       */}
-        {/* ========================================================= */}
+      {/* Separate brand, navigation, and project action */}
+      <div className={`${styles.desktopRow} pointer-events-auto hidden xl:flex`}>
         <Link
           href="/"
-          className="group relative z-10 flex shrink-0 items-center gap-2.5 rounded-full p-1 pl-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5722]"
+          aria-label="Design1X home"
+          className={`${styles.logoGlass} ${isScrolled ? styles.scrolled : ''} group flex shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5722]`}
         >
-          {/* Logo Mark */}
           <div className="relative w-8 h-8 flex items-center justify-center transition-transform group-hover:scale-105 shrink-0">
             <Image
               src="/images/logo.webp"
@@ -127,55 +121,37 @@ export default function Navbar() {
               className="w-auto h-7 object-contain"
             />
           </div>
-
-          <span className="design1x-wordmark text-base sm:text-[17px] leading-tight">
-            <span className={styles.adaptiveInk}>Design</span><span className="design1x-wordmark-accent">1X</span>
-          </span>
         </Link>
 
-        <span aria-hidden="true" className={styles.divider} />
-
-        {/* ========================================================= */}
-        {/* 2. CENTER: Clean Centered Navigation Links                */}
-        {/* ========================================================= */}
-        <nav className="relative z-10 hidden items-center xl:flex" aria-label="Main Navigation">
-          {navLinks.map((link) => {
-            const isActive = pathname === link.href || (link.href !== '/' && pathname.startsWith(link.href));
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={`${styles.navLink} ${isActive ? styles.navLinkActive : ''} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5722]`}
-                aria-current={isActive ? 'page' : undefined}
-              >
-                <span className={styles.adaptiveInk}>{link.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* ========================================================= */}
-        {/* 3. RIGHT: Quick Status / Contact + Orange CTA Button      */}
-        {/* ========================================================= */}
-        <div className="relative z-10 flex items-center gap-2 sm:gap-3">
-          
-          {/* Quick online status */}
+        <div className={`${styles.glassShell} ${isScrolled ? styles.scrolled : ''}`}>
+          <nav className="relative z-10 flex items-center" aria-label="Main Navigation">
+            {navLinks.map((link) => {
+              const isActive = pathname === link.href || (link.href !== '/' && pathname.startsWith(link.href));
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`${styles.navLink} ${isActive ? styles.navLinkActive : ''} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5722]`}
+                  aria-current={isActive ? 'page' : undefined}
+                >
+                  <span className={styles.adaptiveInk}>{link.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
           <div className="hidden 2xl:flex items-center gap-2 px-2 text-xs font-semibold">
             <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
             <span className={`${styles.adaptiveInk} font-bold`}>Online</span>
           </div>
-
-          {/* Design1X gradient CTA */}
-          <Link
-            href="/contact"
-            className="brand-solid-button hidden shrink-0 items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-bold tracking-tight transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5722] sm:inline-flex sm:gap-2 sm:px-5 sm:text-sm"
-          >
-            <span>Start a Project</span>
-            <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          </Link>
-
         </div>
 
+        <Link
+          href="/contact"
+          className="brand-gradient-button inline-flex min-h-12 shrink-0 items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold tracking-tight text-ink transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5722]"
+        >
+          <span>Start a Project</span>
+          <ArrowRight className="h-4 w-4 text-[#5b35e5]" />
+        </Link>
       </div>
 
       {/* Mobile side navigation */}
