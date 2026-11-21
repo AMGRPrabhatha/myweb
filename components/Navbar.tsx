@@ -147,10 +147,10 @@ export default function Navbar() {
 
         <Link
           href="/contact"
-          className="brand-gradient-button inline-flex min-h-12 shrink-0 items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold tracking-tight text-ink transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5722]"
+          className={`${styles.glassAction} ${isScrolled ? styles.scrolled : ''} inline-flex min-h-12 shrink-0 items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold tracking-tight transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5722]`}
         >
-          <span>Start a Project</span>
-          <ArrowRight className="h-4 w-4 text-[#5b35e5]" />
+          <span className={styles.glassActionLabel}>Start a Project</span>
+          <ArrowRight className={`${styles.adaptiveInk} h-4 w-4`} />
         </Link>
       </div>
 
