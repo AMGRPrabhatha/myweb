@@ -1,46 +1,17 @@
+import * as blogDb from './blog-db';
 import * as leadDb from './lead-db';
 import * as projectDb from './project-db';
 import * as testimonialDb from './testimonial-db';
-import { initialPlans, initialSiteSettings, initialBlogPosts } from './sample-data';
-import { Lead, LeadNote, NotificationJob, Plan, Project, SiteSettings, BlogPost, Testimonial } from './types';
+import { initialPlans, initialSiteSettings } from './sample-data';
+import { Lead, LeadNote, NotificationJob, Plan, Project, SiteSettings, Testimonial } from './types';
 
 /**
  * Existing local store for non-project public content.
- * Projects, testimonials, enquiries, and notification jobs use Supabase below.
+ * Blog articles, projects, testimonials, enquiries, and notification jobs use Supabase below.
  */
 class LocalDatabaseStore {
   private plans: Plan[] = [...initialPlans];
-  private blogPosts: BlogPost[] = [...initialBlogPosts];
   private settings: SiteSettings = { ...initialSiteSettings };
-
-  // Blog Posts
-  async getAllBlogPosts(): Promise<BlogPost[]> {
-    return this.blogPosts;
-  }
-
-  async getBlogPostBySlug(slug: string): Promise<BlogPost | null> {
-    return this.blogPosts.find(b => b.slug === slug) || null;
-  }
-
-  async getBlogPostById(id: string): Promise<BlogPost | null> {
-    return this.blogPosts.find(b => b.id === id) || null;
-  }
-
-  async saveBlogPost(post: BlogPost): Promise<BlogPost> {
-    const idx = this.blogPosts.findIndex(b => b.id === post.id);
-    if (idx >= 0) {
-      this.blogPosts[idx] = { ...post };
-    } else {
-      this.blogPosts.unshift({ ...post });
-    }
-    return post;
-  }
-
-  async deleteBlogPost(id: string): Promise<boolean> {
-    const initialLen = this.blogPosts.length;
-    this.blogPosts = this.blogPosts.filter(b => b.id !== id);
-    return this.blogPosts.length < initialLen;
-  }
 
   // Plans
   async getPlans(category?: string): Promise<Plan[]> {
@@ -84,13 +55,6 @@ class LocalDatabaseStore {
 
 // Global singleton for in-memory store so it persists during hot-reloads and dev server requests
 const globalForDb = globalThis as unknown as { localStore?: LocalDatabaseStore };
-if (
-  globalForDb.localStore &&
-  (typeof (globalForDb.localStore as any).saveBlogPost !== 'function' ||
-    typeof (globalForDb.localStore as any).saveTestimonial !== 'function')
-) {
-  delete globalForDb.localStore;
-}
 // Keep the live dev store while applying updated content methods after hot reloads.
 if (globalForDb.localStore) {
   Object.setPrototypeOf(globalForDb.localStore, LocalDatabaseStore.prototype);
@@ -154,31 +118,12 @@ export const db = {
   updateNotificationJob: async (id: string, update: Partial<NotificationJob>) => {
     return leadDb.updateNotificationJob(id, update);
   },
-  getAllBlogPosts: async () => {
-    return (localDb && typeof localDb.getAllBlogPosts === 'function') 
-      ? localDb.getAllBlogPosts() 
-      : initialBlogPosts;
-  },
-  getBlogPostBySlug: async (slug: string) => {
-    return (localDb && typeof localDb.getBlogPostBySlug === 'function') 
-      ? localDb.getBlogPostBySlug(slug) 
-      : (initialBlogPosts.find(b => b.slug === slug) || null);
-  },
-  getBlogPostById: async (id: string) => {
-    return (localDb && typeof (localDb as any).getBlogPostById === 'function')
-      ? (localDb as any).getBlogPostById(id)
-      : (initialBlogPosts.find(b => b.id === id) || null);
-  },
-  saveBlogPost: async (post: BlogPost) => {
-    return (localDb && typeof (localDb as any).saveBlogPost === 'function')
-      ? (localDb as any).saveBlogPost(post)
-      : post;
-  },
-  deleteBlogPost: async (id: string) => {
-    return (localDb && typeof (localDb as any).deleteBlogPost === 'function')
-      ? (localDb as any).deleteBlogPost(id)
-      : true;
-  },
+  getBlogListing: blogDb.getBlogListing,
+  getAllBlogPosts: blogDb.getAllBlogPosts,
+  getBlogPostBySlug: blogDb.getBlogPostBySlug,
+  getBlogPostById: blogDb.getBlogPostById,
+  saveBlogPost: blogDb.saveBlogPost,
+  deleteBlogPost: blogDb.deleteBlogPost,
   getAllTestimonials: async () => {
     return testimonialDb.getAllTestimonials();
   },

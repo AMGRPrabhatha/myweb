@@ -1,3 +1,4 @@
+import BlogBody from '@/components/BlogBody';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -125,13 +126,7 @@ export default async function BlogDetailPage({ params }: BlogDetailProps) {
             </p>
 
             {/* Paragraphs */}
-            <div className="space-y-6">
-              {post.content.map((paragraph, index) => (
-                <p key={index} className="leading-relaxed">
-                  {paragraph}
-                </p>
-              ))}
-            </div>
+            <BlogBody content={post.content} />
 
             {/* Category Tags & CTA Bar (Matching Image 3) */}
             <div className="pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">

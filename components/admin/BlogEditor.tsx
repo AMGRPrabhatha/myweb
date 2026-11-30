@@ -1,9 +1,13 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import BlogBody from '@/components/BlogBody';
+
+import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { uploadBlogImage } from '@/lib/blog-image-upload-client';
+import { validBlogImageUrl } from '@/lib/blog-content';
 import { BlogPost } from '@/lib/types';
 import { saveBlogPostAction, deleteBlogPostAction } from '@/lib/actions';
 import {
@@ -90,8 +94,31 @@ const CATEGORIES = [
 export default function BlogEditor({ initialPost, isNew = false }: BlogEditorProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'edit' | 'preview'>('edit');
-  const [isPending, startTransition] = useTransition();
+  const [isPending, setIsPending] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+
+  const [postId] = useState(() => initialPost?.id || `blog-${crypto.randomUUID()}`);
+  const [saveError, setSaveError] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadError, setUploadError] = useState('');
+  const [uploadSuccess, setUploadSuccess] = useState(false);
+
+  const handleUpload = async (file?: File) => {
+    if (!file) return;
+    setUploadError('');
+    setUploadSuccess(false);
+    setUploading(true);
+    setSaveSuccess(false);
+    setUploadProgress(0);
+    try {
+      const url = await uploadBlogImage(file, setUploadProgress);
+      setCoverImage(url);
+      setUploadSuccess(true);
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : 'Image upload failed. Please try again.');
+    } finally { setUploading(false); }
+  };
 
   // Form State
   const [title, setTitle] = useState(initialPost?.title || '');
@@ -148,7 +175,7 @@ export default function BlogEditor({ initialPost, isNew = false }: BlogEditorPro
 
   // Prepare current post data
   const currentPost: BlogPost = {
-    id: initialPost?.id || `blog-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+    id: postId,
     title: title || 'Untitled Article',
     slug: slug || 'untitled-article',
     category: category,
@@ -156,17 +183,17 @@ export default function BlogEditor({ initialPost, isNew = false }: BlogEditorPro
     excerpt: excerpt || 'Article excerpt summary goes here...',
     content: contentRaw
       ? contentRaw
-          .split('\n\n')
+          .split(/\r?\n\s*\r?\n/)
           .map((p) => p.trim())
           .filter(Boolean)
       : ['Article paragraph content will appear here.'],
-    coverImage: coverImage,
+    coverImage: validBlogImageUrl(coverImage) ? coverImage : PRESET_COVERS[0].url,
     readTime: readTime,
     publishedAt: publishedAt,
     author: {
       name: authorName,
       role: authorRole,
-      avatar: authorAvatar,
+      avatar: validBlogImageUrl(authorAvatar) ? authorAvatar : PRESET_AUTHORS[0].avatar,
     },
     tags: tagsRaw
       .split(',')
@@ -174,35 +201,51 @@ export default function BlogEditor({ initialPost, isNew = false }: BlogEditorPro
       .filter(Boolean),
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (isPending || uploading || saveSuccess) return;
     if (!title.trim()) {
-      alert('Please enter a title for the blog article.');
+      setSaveError('Please enter a title for the blog article.');
       return;
     }
     if (!slug.trim()) {
-      alert('Please enter a slug for the blog article URL.');
+      setSaveError('Please enter a slug for the blog article URL.');
       return;
     }
 
-    startTransition(async () => {
-      const res = await saveBlogPostAction(currentPost);
-      if (res.success) {
-        setSaveSuccess(true);
-        setTimeout(() => {
-          setSaveSuccess(false);
-          router.push('/admin/blog');
-        }, 1200);
-      }
-    });
+    setSaveError('');
+    setSaveSuccess(false);
+    setIsPending(true);
+    try {
+      const res = await saveBlogPostAction({
+        ...currentPost,
+        title: title.trim(),
+        slug: slug.trim(),
+        excerpt: excerpt.trim(),
+        content: contentRaw.split(/\r?\n\s*\r?\n/).map(p => p.trim()).filter(Boolean),
+        coverImage,
+        author: { name: authorName, role: authorRole, avatar: authorAvatar },
+      }, isNew);
+      if (!res.success) { setSaveError(res.error || 'The article was not saved.'); return; }
+      setSaveSuccess(true);
+      router.push('/admin/blog');
+      router.refresh();
+    } catch {
+      setSaveError('Could not save the article. Your entries are still here. Check your connection and try again.');
+    } finally { setIsPending(false); }
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!initialPost?.id) return;
     if (confirm(`Are you sure you want to delete "${initialPost.title}"?`)) {
-      startTransition(async () => {
-        await deleteBlogPostAction(initialPost.id);
+      setSaveError('');
+      setIsPending(true);
+      try {
+        const result = await deleteBlogPostAction(initialPost.id);
+        if (!result.success) { setSaveError(result.error || 'The article was not deleted.'); return; }
         router.push('/admin/blog');
-      });
+        router.refresh();
+      } catch { setSaveError('Could not delete the article. Please try again.'); }
+      finally { setIsPending(false); }
     }
   };
 
@@ -262,7 +305,7 @@ export default function BlogEditor({ initialPost, isNew = false }: BlogEditorPro
             <button
               type="button"
               onClick={handleDelete}
-              disabled={isPending}
+              disabled={isPending || uploading || saveSuccess}
               className="p-2 rounded-xl text-rose-600 hover:bg-rose-50 border border-rose-200 transition-colors"
               title="Delete Article"
             >
@@ -273,7 +316,7 @@ export default function BlogEditor({ initialPost, isNew = false }: BlogEditorPro
           <button
             type="button"
             onClick={handleSave}
-            disabled={isPending}
+            disabled={isPending || uploading || saveSuccess}
             className="inline-flex items-center gap-2 px-5 py-2 rounded-xl brand-solid-button font-bold text-xs tracking-tight shadow-sm transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
           >
             {isPending ? (
@@ -296,6 +339,8 @@ export default function BlogEditor({ initialPost, isNew = false }: BlogEditorPro
         </div>
       </div>
 
+      {saveError && <p role="alert" className="text-sm text-rose-600">{saveError}</p>}
+      {saveSuccess && <p role="status" className="text-sm text-emerald-600">Article saved to Supabase.</p>}
       {/* ========================================================= */}
       {/* 1. EDIT MODE TAB                                          */}
       {/* ========================================================= */}
@@ -361,7 +406,7 @@ export default function BlogEditor({ initialPost, isNew = false }: BlogEditorPro
                   Article Body Paragraphs <span className="text-[#FF5722]">*</span>
                 </label>
                 <span className="text-[11px] text-ink-400">
-                  Separate paragraphs with an empty line
+                  Separate paragraphs with an empty line; use ## for headings
                 </span>
               </div>
 
@@ -376,7 +421,7 @@ export default function BlogEditor({ initialPost, isNew = false }: BlogEditorPro
 
               <div className="flex items-center justify-between text-[11px] text-ink-400 pt-1">
                 <span>
-                  Paragraphs: {contentRaw.split('\n\n').filter(Boolean).length} | Words:{' '}
+                  Paragraphs: {contentRaw.split(/\r?\n\s*\r?\n/).filter(Boolean).length} | Words:{' '}
                   {contentRaw.trim().split(/\s+/).filter(Boolean).length}
                 </span>
                 <span className="font-semibold text-cobalt">Calculated Read: {readTime}</span>
@@ -393,11 +438,28 @@ export default function BlogEditor({ initialPost, isNew = false }: BlogEditorPro
               <div>
                 <input
                   type="url"
+                  aria-label="Featured Cover Image URL"
+                  disabled={uploading || isPending}
                   value={coverImage}
-                  onChange={(e) => setCoverImage(e.target.value)}
+                  onChange={(e) => { setCoverImage(e.target.value); setUploadSuccess(false); }}
                   placeholder="https://images.unsplash.com/photo-..."
                   className="w-full px-4 py-2.5 rounded-xl border border-warm-300 text-xs sm:text-sm text-ink placeholder:text-ink-300 focus:outline-none focus:border-[#FF5722] transition-colors font-mono"
                 />
+              </div>
+
+              <div className="space-y-2">
+                <label htmlFor="blogImageUpload" className="block text-xs font-bold text-ink-600">Upload Image</label>
+                <input id="blogImageUpload" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                  disabled={uploading || isPending}
+                  onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void handleUpload(file); }}
+                  className="block w-full text-xs text-ink-600" />
+                <p className="text-[11px] text-ink-400">JPG, JPEG, PNG, or WebP · Maximum 5 MB. Replaced images are retained.</p>
+                {uploading && <div role="status" className="space-y-1 text-xs text-cobalt">
+                  <progress value={uploadProgress} max={100} className="w-full" aria-label="Image upload progress" />
+                  <p>{uploadProgress >= 95 ? 'Verifying and saving image…' : `Uploading image… ${uploadProgress}%`}</p>
+                </div>}
+                {uploadError && <p role="alert" className="text-xs text-rose-600">{uploadError}</p>}
+                {uploadSuccess && <p role="status" className="text-xs text-emerald-600">Image uploaded. Publish the article to save this cover.</p>}
               </div>
 
               {/* Quick Presets */}
@@ -408,7 +470,8 @@ export default function BlogEditor({ initialPost, isNew = false }: BlogEditorPro
                     <button
                       key={preset.label}
                       type="button"
-                      onClick={() => setCoverImage(preset.url)}
+                      disabled={uploading || isPending}
+                      onClick={() => { setCoverImage(preset.url); setUploadSuccess(false); }}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
                         coverImage === preset.url
                           ? 'brand-solid-button border-[#6556ed]'
@@ -422,7 +485,7 @@ export default function BlogEditor({ initialPost, isNew = false }: BlogEditorPro
               </div>
 
               {/* Image Preview */}
-              {coverImage && (
+              {validBlogImageUrl(coverImage) && (
                 <div className="relative w-full aspect-[16/9] max-h-56 rounded-xl overflow-hidden bg-warm-100 border border-warm-200 mt-2">
                   <Image
                     src={coverImage}
@@ -693,13 +756,7 @@ export default function BlogEditor({ initialPost, isNew = false }: BlogEditorPro
                   </p>
 
                   {/* Paragraphs */}
-                  <div className="space-y-6">
-                    {currentPost.content.map((paragraph, index) => (
-                      <p key={index} className="leading-relaxed">
-                        {paragraph}
-                      </p>
-                    ))}
-                  </div>
+                  <BlogBody content={currentPost.content} />
 
                   {/* Category Tags & CTA Bar */}
                   <div className="pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">

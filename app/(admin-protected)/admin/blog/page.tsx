@@ -16,10 +16,16 @@ import {
 export const revalidate = 0;
 
 export default async function AdminBlogPage() {
-  const posts = await db.getAllBlogPosts();
+  const { posts, source } = await db.getBlogListing();
 
   return (
     <div className="space-y-6 animate-fadeIn pb-12">
+      {source === 'bundled' && (
+        <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          The blog database is not available yet. These six articles are bundled read-only copies.
+          Apply the 20261130_blog_posts.sql migration in Supabase before publishing or saving edits.
+        </p>
+      )}
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

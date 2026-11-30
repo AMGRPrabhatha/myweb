@@ -3,7 +3,8 @@
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { db } from './db';
 import { PUBLIC_PROJECTS_CACHE_TAG } from './project-db';
-import { requireAdmin } from './admin-auth';
+import { validateBlogPost } from './blog-content';
+import { requireAdmin, getAdminProfile } from './admin-auth';
 import { BlogPost, LeadStatus, Plan, Project, ServiceInterest, SiteSettings, Testimonial } from './types';
 
 // Rate Limiter: In-memory sliding window
@@ -319,10 +320,14 @@ export async function saveProjectAction(project: Project) {
     return { success: true };
   } catch (error) {
     const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
-    console.error('Project save failed', { projectId: project.id, code });
+    const message = error && typeof error === 'object' && 'message' in error ? String(error.message) : '';
+    console.error('Project save failed', { projectId: project.id, category: project.category, code, message });
     if (code === '23505') return { success: false, error: 'A project with this URL slug already exists. Choose another slug.' };
     if (code === '42501') return { success: false, error: 'Your account is not allowed to save projects.' };
-    return { success: false, error: 'The project could not be saved to the database. Please try again.' };
+    if (code === '23514' && message.includes('projects_category_check')) {
+      return { success: false, error: 'This project category is not enabled in the database yet. Apply the project categories migration before saving.' };
+    }
+    return { success: false, error: `The project could not be saved to the database${code ? ` (error ${code})` : ''}. Please try again.` };
   }
 }
 
@@ -373,22 +378,49 @@ export async function updateSettingsAction(settings: Partial<SiteSettings>) {
 }
 
 // Admin Action: Save blog post
-export async function saveBlogPostAction(post: BlogPost) {
-  await requireAdmin();
-  const saved = await db.saveBlogPost(post);
-  revalidatePath('/blog');
-  revalidatePath(`/blog/${saved.slug}`);
-  revalidatePath('/admin/blog');
-  return { success: true, post: saved };
+export async function saveBlogPostAction(post: BlogPost, isNew = false) {
+  if (!(await getAdminProfile())) return { success: false, error: 'Your admin session has expired or is not authorized. Sign in again before publishing.' };
+  const validationError = validateBlogPost(post);
+  if (validationError) return { success: false, error: validationError };
+  try {
+    const previous = await db.getBlogPostById(post.id);
+    const saved = await db.saveBlogPost(post, isNew);
+    revalidateBlog(saved.id, saved.slug, previous?.slug);
+    return { success: true, post: saved };
+  } catch (error) {
+    const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+    console.error('Blog save failed', { id: post.id, code });
+    if (code === '23505') return { success: false, error: 'An article with this URL slug or ID already exists. Choose a different slug or reload the editor.' };
+    if (code === '42501') return { success: false, error: 'Your account does not have permission to publish articles.' };
+    if (code === 'PGRST205' || code === '42P01') return { success: false, error: 'The blog database is not installed. Apply the blog posts migration in Supabase before publishing.' };
+    if (code === 'PGRST116') return { success: false, error: 'The article was not saved. It may have been deleted or your account may no longer have edit permission.' };
+    return { success: false, error: 'The article could not be saved to Supabase. Your entries are still here. Check the database configuration and try again.' };
+  }
 }
 
-// Admin Action: Delete blog post
-export async function deleteBlogPostAction(id: string) {
-  await requireAdmin();
-  const success = await db.deleteBlogPost(id);
+function revalidateBlog(id: string, slug: string, previousSlug?: string) {
   revalidatePath('/blog');
+  revalidatePath(`/blog/${slug}`);
+  if (previousSlug && previousSlug !== slug) revalidatePath(`/blog/${previousSlug}`);
   revalidatePath('/admin/blog');
-  return { success };
+  revalidatePath(`/admin/blog/${id}`);
+  revalidatePath('/admin', 'layout');
+  revalidatePath('/');
+  revalidatePath('/sitemap.xml');
+}
+
+// Admin Action: Delete blog post (images are deliberately retained).
+export async function deleteBlogPostAction(id: string) {
+  if (!(await getAdminProfile())) return { success: false, error: 'Admin sign-in is required.' };
+  try {
+    const previous = await db.getBlogPostById(id);
+    const success = await db.deleteBlogPost(id);
+    if (!success) return { success: false, error: 'The article could not be deleted. It may already be gone or your account may not have permission.' };
+    revalidateBlog(id, previous?.slug || '');
+    return { success: true };
+  } catch {
+    return { success: false, error: 'Could not delete the article from Supabase. Please try again.' };
+  }
 }
 
 // Admin Action: Save testimonial
