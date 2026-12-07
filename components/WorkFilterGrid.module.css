@@ -1,0 +1,84 @@
+.card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 2px 4px rgba(21, 27, 37, .04), 0 14px 32px rgba(21, 27, 37, .08);
+  transition: box-shadow 250ms ease;
+}
+
+.card:hover {
+  box-shadow: 0 4px 8px rgba(21, 27, 37, .05), 0 18px 38px rgba(21, 27, 37, .12);
+}
+
+.card:focus-visible {
+  outline: 2px solid #6366f1;
+  outline-offset: 4px;
+}
+
+.artwork {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+}
+
+.cover {
+  object-fit: cover;
+  object-position: center top;
+}
+
+/* Let each project's own image colors soften into the white caption area. */
+.artwork::before,
+.artwork::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.artwork::before {
+  z-index: 1;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 36%, #000 66%);
+  mask-image: linear-gradient(to bottom, transparent 36%, #000 66%);
+}
+
+.artwork::after {
+  z-index: 2;
+  background: linear-gradient(to bottom, transparent 30%, rgba(255, 255, 255, .86) 66%, #fff 100%);
+}
+
+.imageSpace { aspect-ratio: 16 / 9; }
+
+.content { padding: 0 18px 20px; }
+
+.title {
+  min-height: 2.8em;
+  color: #151b25;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.tag {
+  border-radius: 999px;
+  background: rgba(21, 27, 37, .06);
+  padding: 5px 12px;
+  color: #364357;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card { transition: none; }
+}
