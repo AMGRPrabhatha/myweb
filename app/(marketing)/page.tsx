@@ -1,3 +1,4 @@
+import ChristmasExperience from '@/components/christmas/ChristmasExperience';
 import HomeStory from '@/components/HomeStory';
 import HeroTicker from '@/components/HeroTicker';
 import HeroSection from '@/components/HeroSection';
@@ -70,6 +71,7 @@ export default async function HomePage() {
         </div>
       </div>
       <ProofAndFaq />
+      <ChristmasExperience />
     </>
   );
 }
