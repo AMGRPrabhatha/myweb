@@ -22,16 +22,16 @@ import {
 } from 'lucide-react';
 
 export const metadata = pageMetadata({
-  title: 'Website, App & Social Media Plans',
-  description: 'Explore Design1X website development, mobile app and social media packages, including combined service options.',
+  title: 'Website, App, Social Media & SEO Plans',
+  description: 'Explore Design1X website development, mobile app, social media and SEO packages, including combined service options.',
   path: '/plans',
 });
 
 export const revalidate = 60;
 
 export default async function PlansPage({ searchParams }: { searchParams?: { category?: string } }) {
-  const plans = await db.getAllPlans();
-  const selectedCategory = (['website', 'mobile', 'combined', 'social', 'all'] as const).find(category => category === searchParams?.category) || 'website';
+  const plans = await db.getPlans();
+  const selectedCategory = (['website', 'mobile', 'combined', 'social', 'seo', 'all'] as const).find(category => category === searchParams?.category) || 'website';
 
   const roadmapSteps = [
     {

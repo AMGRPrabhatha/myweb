@@ -1,8 +1,8 @@
-export type ServiceInterest = 'website' | 'social' | 'both' | 'help_me_decide';
+export type ServiceInterest = 'website' | 'social' | 'both' | 'help_me_decide' | 'seo';
 
 export type LeadStatus = 'New' | 'Contacted' | 'Proposal Sent' | 'Won' | 'Closed';
 
-export type PlanCategory = 'website' | 'mobile' | 'combined' | 'social';
+export type PlanCategory = 'website' | 'mobile' | 'combined' | 'social' | 'seo';
 
 export type PricingMode = 'fixed' | 'milestone' | 'recurring' | 'hybrid';
 
@@ -96,7 +96,7 @@ export interface Plan {
   revisions?: string;
   status: 'draft' | 'published';
   displayOrder: number;
-  platform?: 'website' | 'mobile' | 'social';
+  platform?: 'website' | 'mobile' | 'social' | 'seo';
   scopeType?: 'frontend' | 'fullstack';
   pageCount?: string;
   originalPrice?: number | null;

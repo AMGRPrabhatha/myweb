@@ -4,14 +4,15 @@
 import { useState } from 'react';
 import liquidTab from './LiquidTab.module.css';
 import Link from 'next/link';
-import { Check, ArrowRight, Sparkles, Gift, Globe, Smartphone, Share2, Layers } from 'lucide-react';
+import { Check, ArrowRight, Sparkles, Gift, Globe, Smartphone, Share2, Search, Layers } from 'lucide-react';
+import { SEO_CATEGORY_LABEL, SEO_CATEGORY_DESCRIPTION } from '@/lib/seo-plans';
 import { Plan } from '@/lib/types';
 
 interface PlansPreviewProps {
   plans?: Plan[];
 }
 
-type PlatformCategory = 'website' | 'mobile' | 'combined' | 'social';
+type PlatformCategory = 'website' | 'mobile' | 'combined' | 'social' | 'seo';
 
 interface PreviewTier {
   id: string;
@@ -23,6 +24,7 @@ interface PreviewTier {
   isPopular?: boolean;
   bullets: string[];
   ctaPlanSlug: string;
+  isSEO?: boolean;
 }
 
 export default function PlansPreview({ plans = [] }: PlansPreviewProps) {
@@ -34,12 +36,17 @@ export default function PlansPreview({ plans = [] }: PlansPreviewProps) {
     { id: 'mobile' as PlatformCategory, label: 'Mobile App (APK)', icon: Smartphone },
     { id: 'combined' as PlatformCategory, label: 'Combined (Offer)', icon: Gift },
     { id: 'social' as PlatformCategory, label: 'Social Media Only', icon: Share2 },
+    { id: 'seo' as PlatformCategory, label: SEO_CATEGORY_LABEL, icon: Search },
   ];
 
   // =========================================================
   // DYNAMIC TIER DATA FOR EACH SERVICE CATEGORY
   // =========================================================
   const getTiers = (): PreviewTier[] => {
+    if (activeCategory === 'seo') return plans.filter(plan => plan.category === 'seo' && plan.status === 'published').map(plan => ({
+      id: plan.id, name: plan.title, tagline: plan.subtitle, badge: 'Ongoing Service',
+      scopeBadge: 'Monthly', pageCount: '', bullets: plan.inclusions, ctaPlanSlug: plan.slug, isSEO: true,
+    }));
     // 1. COMBINED BUNDLES VIEW (Or when includeSocial is toggled)
     if (activeCategory === 'combined' || ((activeCategory === 'website' || activeCategory === 'mobile') && includeSocial)) {
       const isMobile = activeCategory === 'mobile';
@@ -361,7 +368,7 @@ export default function PlansPreview({ plans = [] }: PlansPreviewProps) {
 
           {/* Capsule Switcher 1: Platform Categories */}
           <div className="pt-2 flex items-center justify-center">
-            <div className="grid grid-cols-2 sm:flex sm:flex-nowrap items-stretch sm:items-center w-full sm:w-auto p-1.5 rounded-2xl sm:rounded-full bg-slate-100/90 border border-slate-200/90 shadow-xs gap-1">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap justify-center items-stretch sm:items-center w-full sm:w-auto p-1.5 rounded-2xl sm:rounded-full bg-slate-100/90 border border-slate-200/90 shadow-xs gap-1">
               {categories.map((cat) => {
                 const isActive = activeCategory === cat.id;
                 const isOffer = cat.id === 'combined';
@@ -423,6 +430,8 @@ export default function PlansPreview({ plans = [] }: PlansPreviewProps) {
           )}
         </div>
 
+        {activeCategory === 'seo' && <p className="text-sm text-ink-600">{SEO_CATEGORY_DESCRIPTION}</p>}
+
         {/* ========================================================= */}
         {/* 2. 4-COLUMN CARDS GRID (NinjaPromo High-Impact Layout)    */}
         {/* ========================================================= */}
@@ -469,7 +478,7 @@ export default function PlansPreview({ plans = [] }: PlansPreviewProps) {
                       <h3 className="text-xl sm:text-2xl font-black text-ink tracking-tight">
                         {tier.name}
                       </h3>
-                      <p className="text-xs text-ink-500 font-medium mt-0.5 leading-snug line-clamp-1">
+                      <p className={`text-xs text-ink-500 font-medium mt-0.5 leading-snug ${tier.isSEO ? '' : 'line-clamp-1'}`}>
                         {tier.tagline}
                       </p>
                     </div>
@@ -489,6 +498,8 @@ export default function PlansPreview({ plans = [] }: PlansPreviewProps) {
                       </span>
                     </div>
                   </div>
+
+                  {tier.isSEO && <p className="text-sm font-bold text-ink">Contact for a Quote<br /><span className="text-xs font-medium text-ink-500">Monthly / Ongoing Service</span></p>}
 
                   {/* Separator Line */}
                   <div className="relative py-1 flex items-center justify-center">
@@ -525,10 +536,10 @@ export default function PlansPreview({ plans = [] }: PlansPreviewProps) {
                   }`}
                 >
                   <Link
-                    href={`/contact?plan=${tier.ctaPlanSlug}&category=${activeCategory}`}
+                    href={tier.isSEO ? `/contact?plan=${encodeURIComponent(tier.ctaPlanSlug)}&service=seo` : `/contact?plan=${tier.ctaPlanSlug}&category=${activeCategory}`}
                     className="group/btn flex items-center justify-between w-full py-3 px-4 rounded-full brand-gradient-button text-ink text-xs font-bold tracking-tight transition-all duration-300 shadow-md shadow-indigo-500/25 hover:shadow-indigo-500/40"
                   >
-                    <span>Book a call</span>
+                    <span>{tier.isSEO ? 'Get a Quote' : 'Book a call'}</span>
                     <span className="w-6 h-6 rounded-full bg-white text-[#5635e9] font-black flex items-center justify-center text-xs shadow-sm transition-transform duration-300 group-hover/btn:translate-x-0.5">
                       →
                     </span>
@@ -556,7 +567,7 @@ export default function PlansPreview({ plans = [] }: PlansPreviewProps) {
             href="/plans"
             className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-slate-100 hover:bg-slate-200 text-ink font-bold text-xs sm:text-sm tracking-tight transition-all border border-slate-300 shadow-sm"
           >
-            <span>Compare All 17 Packages</span>
+            <span>Compare All Packages</span>
             <ArrowRight className="w-4 h-4 text-ink" />
           </Link>
         </div>

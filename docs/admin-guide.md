@@ -201,3 +201,81 @@ fails, run `ROLLBACK;` before inspecting the error. Do not drop existing objects
 or remove guard checks to force the script through. Once the post-migration
 checks pass, redeploy the reviewed code on Vercel with the existing matching
 Supabase public URL and anon key. No new environment variables are required.
+
+## 7. SEO plans and quote enquiries
+
+`SEO & Search Optimization` is available in the homepage pricing tabs and `/plans`.
+The initial `SEO Growth Plan` is a monthly/ongoing, quote-only service. Its CTA
+uses `/contact?plan=seo-growth&service=seo`; the form retains that service and the
+saved plan ID, and the enquiry stores a snapshot of the selected plan.
+
+The existing bundled plans and their data are unchanged. Their legacy status
+workflow still uses the existing local store. SEO plans alone use the existing
+Supabase `public.plans` table so their create/edit/publish/unpublish operations
+persist across Vercel instances. `/admin/plans` has a **Create SEO Plan** form and
+an **Edit SEO Plan** form on each SEO record. Set status to Draft / Unpublished to
+remove an SEO plan from public pricing and contact plan selection. No records are
+automatically deleted. Authorized active owners/editors use the existing admin
+session and existing plans RLS policy; no new credentials or Storage buckets are
+introduced. Until the database is configured/migrated, the public catalogue can
+show the bundled SEO example; attempted admin saves return an error rather than
+pretending to persist it. A successful empty database query never restores that
+fallback, so draft/unpublished plans stay hidden.
+
+### Apply SQL manually before using SEO administration or accepting SEO enquiries
+
+In the intended Supabase project, first inspect these read-only checks:
+
+```sql
+SELECT enumlabel FROM pg_enum e
+JOIN pg_type t ON t.oid=e.enumtypid
+JOIN pg_namespace n ON n.oid=t.typnamespace
+WHERE n.nspname='public' AND t.typname='plan_category'
+ORDER BY enumsortorder;
+SELECT id,slug,category,status FROM public.plans
+WHERE id='plan-seo-growth' OR slug='seo-growth' OR category::text='seo';
+SELECT conname,pg_get_constraintdef(oid) FROM pg_constraint
+WHERE conrelid='public.leads'::regclass AND contype='c';
+SELECT policyname,cmd,roles,qual,with_check FROM pg_policies
+WHERE schemaname='public' AND tablename='plans';
+```
+
+Review/export any existing SEO records. Confirm the expected active-admin policy
+and enquiry service check match the repository schema. Apply these files **as two
+separate SQL Editor runs**, with the first completed/committed before the second:
+
+1. `supabase/migrations/20261207000100_seo_plan_category.sql`
+2. `supabase/migrations/20261207000200_seo_growth_plan.sql`
+
+Do not combine the files into one transaction: PostgreSQL requires the new enum
+value to commit before it can be used. The second migration stops on unexpected
+constraints, missing admin policies, or conflicting seed identifiers. It widens
+the existing enquiry check without removing any allowed service, inserts the SEO
+plan only if absent, and leaves every existing plan untouched. If it errors, run
+`ROLLBACK;`, inspect the reported mismatch, and reconcile before retrying. Do not
+remove guards to force it through. The final constraint validation may take a
+lock briefly; schedule the migration appropriately for your database workload.
+
+Afterward verify:
+
+```sql
+SELECT id,slug,category,status,pricing_mode,is_enquiry_based,
+       one_time_amount,monthly_amount,cardinality(inclusions) AS feature_count
+FROM public.plans WHERE category::text='seo';
+SELECT pg_get_constraintdef(oid) FROM pg_constraint
+WHERE conrelid='public.leads'::regclass AND conname='leads_service_interest_check';
+```
+
+The initial plan should be published, recurring and enquiry-based, with NULL
+amounts and 10 features. The service check must include `seo` and all four previous
+values. No new Vercel variables are required. Existing Supabase URL/anon key and
+admin Auth setup must match the project; the existing contact flow also needs its
+server-only `SUPABASE_SERVICE_ROLE_KEY`. Redeploy the reviewed application after
+the migrations. No migrations or deployment are performed automatically.
+
+Run `node scripts/verify-seo-plans.cjs` for isolated checks without live writes.
+After migration, manually verify create/edit/publish/unpublish as an active admin,
+rejection as a non-admin, both public SEO tabs, and the Get a Quote contact flow.
+Verify the saved enquiry has `service_interest='seo'`, the plan ID, and its
+snapshot. Live Supabase RLS, migrations, persistence and enquiry delivery must be
+checked in your environment; mocked tests do not establish these guarantees.

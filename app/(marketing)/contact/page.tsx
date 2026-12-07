@@ -32,7 +32,7 @@ export const metadata = pageMetadata({
 
 export default async function ContactPage() {
   const [plans, settings] = await Promise.all([
-    db.getAllPlans(),
+    db.getPlans(),
     db.getSettings(),
   ]);
   const mapQuery = encodeURIComponent(settings.officeLocation);

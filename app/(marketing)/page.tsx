@@ -44,7 +44,7 @@ const structuredData = {
 export default async function HomePage() {
   const [projects, plans, posts] = await Promise.all([
     db.getProjects({ status: 'published' }),
-    db.getAllPlans(),
+    db.getPlans(),
     db.getAllBlogPosts(),
   ]);
 

@@ -18,6 +18,7 @@ export default function ContactForm({ plans = [] }: ContactFormProps) {
   const preselectedServiceParam = searchParams.get('service') || '';
 
   const getInitialService = (): ServiceInterest => {
+    if (preselectedServiceParam === 'seo' || plans.some(p => p.category === 'seo' && (p.slug === preselectedPlanSlug || p.id === preselectedPlanSlug))) return 'seo';
     if (preselectedServiceParam === 'website') return 'website';
     if (preselectedServiceParam === 'social') return 'social';
     if (preselectedServiceParam === 'both') return 'both';
@@ -34,7 +35,7 @@ export default function ContactForm({ plans = [] }: ContactFormProps) {
   const [lastName, setLastName] = useState('');
   const [selectedCountry, setSelectedCountry] = useState<CountryCode>(defaultCountry);
   const [phoneNum, setPhoneNum] = useState('');
-  const [serviceInterest] = useState<ServiceInterest>(getInitialService());
+  const serviceInterest = getInitialService();
   const [submissionKey, setSubmissionKey] = useState<string>('');
   const [isPending, startTransition] = useTransition();
   const [state, setState] = useState<EnquiryFormState | null>(null);
@@ -118,6 +119,8 @@ export default function ContactForm({ plans = [] }: ContactFormProps) {
       <input type="hidden" name="selectedPlanId" value={matchedPlan ? matchedPlan.id : ''} />
       <input type="hidden" name="source" value="Start a Project - NinjaPromo Exact Clean Form" />
       <input type="hidden" name="serviceInterest" value={serviceInterest} />
+
+      {serviceInterest === 'seo' && <p className="text-xs font-semibold text-ink-600">Requesting: SEO &amp; Search Optimization{matchedPlan ? ` · ${matchedPlan.title}` : ''}</p>}
 
       {/* Global Error Banner */}
       {state?.errors && Object.keys(state.errors).length > 0 && (

@@ -1,3 +1,4 @@
+import * as seoPlanDb from './seo-plan-db';
 import * as blogDb from './blog-db';
 import * as leadDb from './lead-db';
 import * as projectDb from './project-db';
@@ -77,16 +78,18 @@ export const db = {
     return projectDb.deleteProject(id);
   },
   getPlans: async (category?: string) => {
-    return localDb.getPlans ? localDb.getPlans(category) : initialPlans;
+    const legacy = await localDb.getPlans(category);
+    const seo = !category || category === 'seo' ? await seoPlanDb.getSEOPlans() : [];
+    return [...legacy, ...seo].sort((a,b) => a.displayOrder-b.displayOrder);
   },
   getAllPlans: async () => {
-    return localDb.getAllPlans ? localDb.getAllPlans() : initialPlans;
+    return [...await localDb.getAllPlans(), ...await seoPlanDb.getSEOPlans(true)].sort((a,b) => a.displayOrder-b.displayOrder);
   },
   getPlanById: async (id: string) => {
-    return localDb.getPlanById ? localDb.getPlanById(id) : (initialPlans.find(p => p.id === id) || null);
+    return await localDb.getPlanById(id) ?? await seoPlanDb.getSEOPlanById(id);
   },
-  savePlan: async (plan: Plan) => {
-    return localDb.savePlan(plan);
+  savePlan: async (plan: Plan, isNew = false) => {
+    return plan.category === 'seo' ? seoPlanDb.saveSEOPlan(plan,isNew) : localDb.savePlan(plan);
   },
   getSettings: async () => {
     return localDb.getSettings ? localDb.getSettings() : initialSiteSettings;

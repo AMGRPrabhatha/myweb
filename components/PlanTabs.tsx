@@ -2,17 +2,19 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Check, Clock3, Gift, Globe2, Layers3, Share2, Smartphone } from 'lucide-react';
+import { ArrowRight, Check, Clock3, Gift, Globe2, Layers3, Search, Share2, Smartphone } from 'lucide-react';
+import { SEO_CATEGORY_LABEL, SEO_CATEGORY_DESCRIPTION } from '@/lib/seo-plans';
 import { Plan } from '@/lib/types';
 import styles from './PlanTabs.module.css';
 
-type Category = 'website' | 'mobile' | 'combined' | 'social' | 'all';
+type Category = 'website' | 'mobile' | 'combined' | 'social' | 'seo' | 'all';
 
 const categories = [
   { id: 'website', label: 'Websites', description: 'Design and development', icon: Globe2 },
   { id: 'mobile', label: 'Mobile apps', description: 'Apps and connected systems', icon: Smartphone },
   { id: 'combined', label: 'Combined bundles', description: 'Build plus social', icon: Gift },
   { id: 'social', label: 'Social media', description: 'Ongoing creative support', icon: Share2 },
+  { id: 'seo', label: SEO_CATEGORY_LABEL, description: SEO_CATEGORY_DESCRIPTION, icon: Search },
   { id: 'all', label: 'All packages', description: 'Browse every option', icon: Layers3 },
 ] as const;
 
@@ -39,7 +41,7 @@ function withoutMonetaryText(value: string) {
 
 export default function PlanTabs({ plans, initialCategory = 'website' }: { plans: Plan[]; initialCategory?: Category }) {
   const [activeCategory, setActiveCategory] = useState<Category>(initialCategory);
-  const visiblePlans = plans.filter(plan => belongsTo(plan, activeCategory));
+  const visiblePlans = plans.filter(plan => plan.status === 'published' && belongsTo(plan, activeCategory));
   const active = categories.find(category => category.id === activeCategory)!;
 
   return (
@@ -61,7 +63,7 @@ export default function PlanTabs({ plans, initialCategory = 'website' }: { plans
               >
                 <Icon size={19} aria-hidden="true" />
                 <span className={styles.categoryCopy}><strong>{category.label}</strong><small>{category.description}</small></span>
-                <span className={styles.categoryCount}>{plans.filter(plan => belongsTo(plan, category.id)).length}</span>
+                <span className={styles.categoryCount}>{plans.filter(plan => plan.status === 'published' && belongsTo(plan, category.id)).length}</span>
               </button>
             );
           })}
@@ -77,7 +79,7 @@ export default function PlanTabs({ plans, initialCategory = 'website' }: { plans
         <div className={styles.resultsHeader}>
           <div>
             <h2>{active.label}</h2>
-            <p>{active.description}. Clear deliverables and ownership from day one.</p>
+            <p>{activeCategory === 'seo' ? active.description : `${active.description}. Clear deliverables and ownership from day one.`}</p>
           </div>
           <span className={styles.resultsCount}>{visiblePlans.length} {visiblePlans.length === 1 ? 'package' : 'packages'}</span>
         </div>
@@ -98,6 +100,7 @@ export default function PlanTabs({ plans, initialCategory = 'website' }: { plans
                     </div>
                     <h3>{withoutMonetaryText(plan.title)}</h3>
                     {subtitle && <p>{subtitle}</p>}
+                    {plan.category === 'seo' && <p><strong>Contact for a Quote</strong><br />Monthly / Ongoing Service</p>}
                   </div>
                 </div>
 
@@ -111,8 +114,8 @@ export default function PlanTabs({ plans, initialCategory = 'website' }: { plans
                     {plan.turnaroundTime && <span><Clock3 size={16} aria-hidden="true" /> {plan.turnaroundTime}</span>}
                     {plan.revisions && <span>{plan.revisions}</span>}
                   </div>
-                  <Link href={`/contact?plan=${plan.slug}&service=${bundle ? 'both' : plan.platform || plan.category}`} className={styles.selectLink}>
-                    Select package <ArrowRight size={17} aria-hidden="true" />
+                  <Link href={`/contact?plan=${encodeURIComponent(plan.slug)}&service=${bundle ? 'both' : plan.platform || plan.category}`} className={styles.selectLink}>
+                    {plan.category === 'seo' ? 'Get a Quote' : 'Select package'} <ArrowRight size={17} aria-hidden="true" />
                   </Link>
                 </div>
                 {bundle && <p className={styles.bundleNote}>After the first month, social media management continues. Cancel anytime.</p>}

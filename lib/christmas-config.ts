@@ -8,10 +8,6 @@ export const christmasConfig = {
   endMonth: 12,
   endDay: 26,
   snowfallEnabled: true,
-  santaEnabled: true,
-  // Optional local console diagnostics only. All environments use a 3s first
-  // delay, 15s start-to-start cadence, and 8s flights regardless of this flag.
-  santaTestMode: false,
   festiveGlowEnabled: true,
 } as const;
 
@@ -22,7 +18,7 @@ export type ChristmasConfig = {
 
 /** Inclusive local calendar dates; independent of the server/browser timezone. */
 export function isChristmasActive(config: ChristmasConfig, now = new Date()): boolean {
-  if (!config.enabled || !(config.snowfallEnabled || config.santaEnabled || config.festiveGlowEnabled)) return false;
+  if (!config.enabled || !(config.snowfallEnabled || config.festiveGlowEnabled)) return false;
   if (!config.automaticSeason) return true;
   const parts = new Intl.DateTimeFormat('en-US-u-ca-gregory-nu-latn', {
     timeZone: config.timezone, month: 'numeric', day: 'numeric',

@@ -1,3 +1,4 @@
+import SEOPlanEditor from '@/components/admin/SEOPlanEditor';
 import { requireAdmin } from '@/lib/admin-auth';
 import Link from 'next/link';
 import { db } from '@/lib/db';
@@ -23,6 +24,7 @@ export default async function AdminPlansPage() {
         </div>
       </div>
 
+      <SEOPlanEditor />
       <div className="grid grid-cols-1 gap-6">
         {plans.map((plan) => (
           <div
@@ -33,7 +35,7 @@ export default async function AdminPlansPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider bg-warm-200 text-ink-700 px-2 py-0.5 rounded">
-                    {plan.category}
+                    {plan.category === 'seo' ? 'SEO & Search Optimization' : plan.category}
                   </span>
                   <span className="text-xs text-ink-400 font-mono">ID: {plan.id}</span>
                 </div>
@@ -42,7 +44,7 @@ export default async function AdminPlansPage() {
               </div>
 
               {/* Status form */}
-              <form
+              {plan.category !== 'seo' && <form
                 action={async (formData: FormData) => {
                   'use server';
                   await requireAdmin();
@@ -65,13 +67,13 @@ export default async function AdminPlansPage() {
                 >
                   Update
                 </button>
-              </form>
+              </form>}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
               <div className="bg-warm-50 p-3.5 rounded-xl border border-warm-200">
                 <span className="font-bold text-ink block mb-0.5">Billing Mode:</span>
-                <span className="text-ink-600 capitalize">{plan.pricingMode} ({plan.category === 'combined' ? 'Hybrid One-time + Monthly' : plan.category === 'social' ? 'Monthly Retainer' : 'Milestone Project'})</span>
+                <span className="text-ink-600 capitalize">{plan.pricingMode} ({plan.category === 'combined' ? 'Hybrid One-time + Monthly' : plan.category === 'seo' ? 'Monthly / Ongoing Service · Contact for a Quote' : plan.category === 'social' ? 'Monthly Retainer' : 'Milestone Project'})</span>
               </div>
               <div className="bg-warm-50 p-3.5 rounded-xl border border-warm-200">
                 <span className="font-bold text-ink block mb-0.5">Turnaround Time:</span>
@@ -82,6 +84,8 @@ export default async function AdminPlansPage() {
                 <span className="text-ink-600">{plan.revisions}</span>
               </div>
             </div>
+
+            {plan.category === 'seo' && <SEOPlanEditor key={JSON.stringify(plan)} plan={plan} />}
 
             {/* Inclusions & Exclusions */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">

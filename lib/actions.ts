@@ -3,6 +3,7 @@
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { db } from './db';
 import { PUBLIC_PROJECTS_CACHE_TAG } from './project-db';
+import { validateSEOPlan } from './seo-plans';
 import { validateBlogPost } from './blog-content';
 import { requireAdmin, getAdminProfile } from './admin-auth';
 import { BlogPost, LeadStatus, Plan, Project, ServiceInterest, SiteSettings, Testimonial } from './types';
@@ -99,7 +100,7 @@ export async function submitEnquiry(
     errors.email = 'Please provide a valid email address.';
   }
 
-  const validInterests: ServiceInterest[] = ['website', 'social', 'both', 'help_me_decide'];
+  const validInterests: ServiceInterest[] = ['website', 'social', 'both', 'help_me_decide', 'seo'];
   if (!rawData.serviceInterest || !validInterests.includes(rawData.serviceInterest)) {
     errors.serviceInterest = 'Please select a service interest.';
   }
@@ -358,12 +359,28 @@ export async function deleteProjectAction(projectId: string) {
 }
 
 // Admin Action: Save plan
-export async function savePlanAction(plan: Plan) {
-  await requireAdmin();
-  await db.savePlan(plan);
-  revalidatePath('/plans');
-  revalidatePath('/admin/plans');
-  return { success: true };
+export async function savePlanAction(plan: Plan, isNew = false) {
+  if (!(await getAdminProfile())) return { success: false, error: 'An active admin session is required.' };
+  if (plan?.category === 'seo') {
+    const error = validateSEOPlan(plan);
+    if (error) return { success: false, error };
+  }
+  try {
+    const saved = await db.savePlan(plan,isNew);
+    revalidatePath('/');
+    revalidatePath('/plans');
+    revalidatePath('/contact');
+    revalidatePath('/admin');
+    revalidatePath('/admin/plans');
+    return { success: true, plan: saved };
+  } catch (error) {
+    const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+    console.error('Plan save failed', { code });
+    if (code === '23505') return { success: false, error: 'This plan ID or URL slug is already in use. Choose another slug.' };
+    if (['42P01','PGRST205','22P02'].includes(code)) return { success: false, error: 'Apply the SEO category and plan migrations in Supabase before saving SEO plans.' };
+    if (code === '42501') return { success: false, error: 'Your account is not authorized to manage plans.' };
+    return { success: false, error: 'The plan was not saved. Check Supabase configuration, permissions, and that the record still exists.' };
+  }
 }
 
 // Admin Action: Update settings
