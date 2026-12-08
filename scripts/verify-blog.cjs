@@ -84,12 +84,12 @@ mocks.set('./project-db',{PUBLIC_PROJECTS_CACHE_TAG:'projects'});
 process.env.NEXT_PUBLIC_SUPABASE_URL='https://storage.test';
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY='test-only';
 const blogDb=load('lib/blog-db.ts');
-const dbAdapter = { ...blogDb, getProjects: async()=>[], getAllPlans: async()=>[] };
+const dbAdapter = { ...blogDb, getProjects: async()=>[], getAllPlans: async()=>[], getPlans: async()=>[] };
 mocks.set('./db',{db:dbAdapter});
 mocks.set('@/lib/db',{db:dbAdapter});
 const actions=load('lib/actions.ts');
 const {POST}=load('app/api/upload-blog-image/route.ts');
-const {validateBlogPost,splitBlogContent}=load('lib/blog-content.ts');
+const {validateBlogPost,splitBlogContent,safeBlogLink,formatBlogSelection}=load('lib/blog-content.ts');
 const image=load('lib/blog-image.ts');
 const BlogBody=load('components/BlogBody.tsx').default;
 let passed=0;
@@ -210,6 +210,38 @@ const post={id:'blog-test',slug:'website-cost-sri-lanka-2026',title:'How Much Do
     const markup=renderToStaticMarkup(React.createElement(BlogBody,{content:['Legacy paragraph','## Heading\nText','<script>alert(1)</script>']}));
     assert.match(markup,/<h2[^>]*>Heading<\/h2>/); assert.ok(markup.includes('&lt;script&gt;')); assert.ok(!markup.includes('<script>'));
   });
+  await test('article renderer uses semantic headings, emphasis, lists, quotes, and safe links',()=>{
+    const content = ['## Section\n\nParagraph with **bold** and *italic* and [our services](/services).\n\n### Detail\n\n- First bullet\n- Second bullet\n\n3. Third step\n4. Fourth step\n\n> Useful advice\n> Continued quotation'];
+    const before=JSON.stringify(content);
+    const markup=renderToStaticMarkup(React.createElement(BlogBody,{content}));
+    for(const pattern of [/<h2[^>]*>Section<\/h2>/, /<h3[^>]*>Detail<\/h3>/, /<strong>bold<\/strong>/, /<em>italic<\/em>/, /<ul><li>First bullet<\/li>/, /<ol start="3"><li>Third step<\/li>/, /<blockquote><p>Useful advice/, /<a href="\/services">our services<\/a>/]) assert.match(markup,pattern);
+    assert.ok(!markup.includes('<h1'));assert.equal(JSON.stringify(content),before);
+  });
+  await test('plain legacy paragraphs and solitary numbered titles stay intact without heuristic headings',()=>{
+    const content=['1. Review Their Portfolio','This is a complete paragraph.','2026. This is an ordinary numbered sentence.','Legacy API field foo_bar and a line\nbreak.'];
+    const blocks=splitBlogContent(content);
+    assert.ok(blocks.every(block=>block.kind==='paragraph'));
+    assert.deepEqual(blocks.map(block=>block.text),content);
+    const markup=renderToStaticMarkup(React.createElement(BlogBody,{content}));
+    assert.ok(!markup.includes('<h2'));assert.ok(markup.includes('foo_bar'));
+    assert.deepEqual(splitBlogContent(['### First heading','###### Deep heading']).map(b=>b.level),[2,3]);
+  });
+  await test('unsafe links and HTML never become executable markup',()=>{
+    for(const href of ['javascript:alert(1)','JaVaScRiPt:evil','data:text/html,evil','vbscript:evil','//evil.example','/\\evil.example','java\nscript:evil','https://user:pass@example.com']) assert.equal(safeBlogLink(href),false,href);
+    for(const href of ['https://example.com/path','http://example.com','/contact?service=seo','#article-section-1','mailto:hello@example.com']) assert.equal(safeBlogLink(href),true,href);
+    const markup=renderToStaticMarkup(React.createElement(BlogBody,{content:['[bad](javascript:evil) [data](data:text/html,evil) <img src=x onerror=alert(1)> **<script>alert(1)</script>**']}));
+    assert.ok(!markup.includes('<a'));assert.ok(!markup.includes('<script>'));assert.ok(!markup.includes('<img'));assert.ok(markup.includes('&lt;img'));
+    const malformed='['.repeat(12000)+'*'.repeat(12000);
+    assert.doesNotThrow(()=>renderToStaticMarkup(React.createElement(BlogBody,{content:[malformed]})));
+  });
+  await test('formatting controls change selected text only and use explicit heading markers',()=>{
+    const heading=formatBlogSelection('Before\nSection title\nAfter',9,13,'h2');
+    assert.equal(heading.value,'Before\n## Section title\nAfter');
+    assert.equal(formatBlogSelection('## Section title',0,16,'paragraph').value,'Section title');
+    assert.equal(formatBlogSelection('Keep words here',5,10,'bold').value,'Keep **words** here');
+    assert.equal(formatBlogSelection('First\nSecond',0,12,'numbers').value,'1. First\n2. Second');
+    assert.equal(formatBlogSelection('Title',0,5,'link').value,'[Title](https://example.com)');
+  });
   await test('unsupported MIME types, empty images, and over-5-MB uploads are rejected',async()=>{
     for (const data of [{type:'constructor',size:100},{type:'image/svg+xml',size:100},{type:'image/png',size:0},{type:'image/png',size:5*1024*1024+1}]) assert.equal((await POST(request({phase:'prepare',...data}))).status,400);
     assert.equal((await POST(request({phase:'prepare',type:'image/png',size:5*1024*1024}))).status,200);
@@ -258,6 +290,19 @@ const post={id:'blog-test',slug:'website-cost-sri-lanka-2026',title:'How Much Do
       const row=seed.find(r=>r.id===p.id);
       assert.deepEqual({id:row.id,slug:row.slug,title:row.title,excerpt:row.excerpt,content:row.content,category:row.category,categorySlug:row.category_slug,readTime:row.read_time,publishedAt:row.published_at,coverImage:row.cover_image,author:row.author,tags:row.tags},p);
     }
+  });
+  await test('navbar scrolls away only on article routes and public page retains one H1',()=>{
+    let pathname='/blog/example-article';
+    mocks.set('next/navigation',{usePathname:()=>pathname});
+    const Navbar=load('components/Navbar.tsx').default;
+    for(const route of ['/blog/example-article','/blog/example-article/','/blog','/','/plans','/work']) {
+      pathname=route;
+      const markup=renderToStaticMarkup(React.createElement(Navbar));
+      assert.match(markup,route.startsWith('/blog/')?/<header class="absolute /:/<header class="fixed /);
+    }
+    const source=fs.readFileSync(path.join(root,'app/(marketing)/blog/[slug]/page.tsx'),'utf8');
+    assert.equal((source.match(/<h1[ >]/g)||[]).length,1);
+    assert.ok(source.includes('lg:sticky lg:top-6'));
   });
   console.log(`\n${passed} isolated tests passed. Live Supabase RLS/Storage and browser flows are NOT covered.`);
 })().catch(error=>{console.error(error);process.exitCode=1;});

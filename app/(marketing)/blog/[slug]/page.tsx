@@ -118,7 +118,7 @@ export default async function BlogDetailPage({ params }: BlogDetailProps) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start pt-4">
           
           {/* Left Column: Article Body (8 cols) */}
-          <article className="lg:col-span-8 space-y-8 text-base sm:text-lg text-slate-700 leading-relaxed font-normal">
+          <article className="lg:col-span-8 min-w-0 space-y-8 text-base sm:text-lg text-slate-700 leading-relaxed font-normal">
             
             {/* Excerpt Lead */}
             <p className="text-lg sm:text-xl font-medium text-ink leading-relaxed border-l-4 border-[#FF5722] pl-5 italic">
@@ -154,7 +154,7 @@ export default async function BlogDetailPage({ params }: BlogDetailProps) {
           </article>
 
           {/* Right Column: Sticky Sidebar (4 cols) (Matching Images 2 & 3) */}
-          <aside className="lg:col-span-4 space-y-8 sticky top-28">
+          <aside className="lg:col-span-4 min-w-0 space-y-8 lg:sticky lg:top-6">
             
             {/* Recommended for You List (Matching Image 2) */}
             <div className="bg-white/95 backdrop-blur-xl rounded-[28px] p-6 border border-slate-200/90 shadow-[0_4px_24px_-6px_rgba(0,0,0,0.04)] space-y-5">

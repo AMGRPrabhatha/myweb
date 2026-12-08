@@ -9,6 +9,9 @@ import styles from './Navbar.module.css';
 
 export default function Navbar() {
   const pathname = usePathname();
+  // On article detail pages, scroll the floating navigation away with the page
+  // so the glass surface never sits on top of reading content.
+  const isBlogArticle = /^\/blog\/[^/]+\/?$/.test(pathname);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -75,7 +78,7 @@ export default function Navbar() {
   const mobileNavLinks = [...navLinks, { href: '/contact', label: 'Contact' }];
 
   return (
-    <header className={`fixed inset-x-0 top-3 sm:top-5 ${mobileMenuOpen ? 'z-[60]' : 'z-50'} px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full pointer-events-none`}>
+    <header className={`${isBlogArticle ? 'absolute' : 'fixed'} inset-x-0 top-3 sm:top-5 ${mobileMenuOpen ? 'z-[60]' : 'z-50'} px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full pointer-events-none`}>
 
       <div className="flex pointer-events-auto items-center justify-between gap-2 xl:hidden">
         <Link href="/" className={`${styles.mobileGlass} inline-flex min-w-0 items-center gap-2 rounded-full py-1.5 pl-2 pr-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5722]`}>

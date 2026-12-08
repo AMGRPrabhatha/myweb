@@ -2,12 +2,12 @@
 
 import BlogBody from '@/components/BlogBody';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { uploadBlogImage } from '@/lib/blog-image-upload-client';
-import { validBlogImageUrl } from '@/lib/blog-content';
+import { validBlogImageUrl, formatBlogSelection, type BlogFormat } from '@/lib/blog-content';
 import { BlogPost } from '@/lib/types';
 import { saveBlogPostAction, deleteBlogPostAction } from '@/lib/actions';
 import {
@@ -93,6 +93,7 @@ const CATEGORIES = [
 
 export default function BlogEditor({ initialPost, isNew = false }: BlogEditorProps) {
   const router = useRouter();
+  const contentRef = useRef<HTMLTextAreaElement>(null);
   const [activeTab, setActiveTab] = useState<'edit' | 'preview'>('edit');
   const [isPending, setIsPending] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -173,6 +174,22 @@ export default function BlogEditor({ initialPost, isNew = false }: BlogEditorPro
     setReadTime(`${minutes} min read`);
   };
 
+  const applyFormat = (format: BlogFormat) => {
+    const textarea = contentRef.current;
+    if (!textarea) return;
+    const formatted = formatBlogSelection(contentRaw, textarea.selectionStart, textarea.selectionEnd, format);
+    handleContentChange(formatted.value);
+    requestAnimationFrame(() => {
+      textarea.focus();
+      textarea.setSelectionRange(formatted.start, formatted.end);
+    });
+  };
+
+  // Preserve the original array verbatim when the body has not been edited.
+  const content = initialPost && contentRaw === initialPost.content.join('\n\n')
+    ? initialPost.content
+    : contentRaw.split(/\r?\n\s*\r?\n/).map(p => p.trim()).filter(Boolean);
+
   // Prepare current post data
   const currentPost: BlogPost = {
     id: postId,
@@ -181,12 +198,7 @@ export default function BlogEditor({ initialPost, isNew = false }: BlogEditorPro
     category: category,
     categorySlug: category.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
     excerpt: excerpt || 'Article excerpt summary goes here...',
-    content: contentRaw
-      ? contentRaw
-          .split(/\r?\n\s*\r?\n/)
-          .map((p) => p.trim())
-          .filter(Boolean)
-      : ['Article paragraph content will appear here.'],
+    content: content.length ? content : ['Article paragraph content will appear here.'],
     coverImage: validBlogImageUrl(coverImage) ? coverImage : PRESET_COVERS[0].url,
     readTime: readTime,
     publishedAt: publishedAt,
@@ -221,7 +233,7 @@ export default function BlogEditor({ initialPost, isNew = false }: BlogEditorPro
         title: title.trim(),
         slug: slug.trim(),
         excerpt: excerpt.trim(),
-        content: contentRaw.split(/\r?\n\s*\r?\n/).map(p => p.trim()).filter(Boolean),
+        content,
         coverImage,
         author: { name: authorName, role: authorRole, avatar: authorAvatar },
       }, isNew);
@@ -403,21 +415,43 @@ export default function BlogEditor({ initialPost, isNew = false }: BlogEditorPro
             <div className="bg-white p-6 sm:p-7 rounded-2xl border border-warm-300 shadow-sm space-y-3">
               <div className="flex items-center justify-between">
                 <label htmlFor="blogContent" className="block text-xs font-bold uppercase tracking-wider text-ink-600">
-                  Article Body Paragraphs <span className="text-[#FF5722]">*</span>
+                  Article Body (Markdown) <span className="text-[#FF5722]">*</span>
                 </label>
                 <span className="text-[11px] text-ink-400">
-                  Separate paragraphs with an empty line; use ## for headings
+                  Select text, then choose a format below
                 </span>
+              </div>
+
+              <div role="group" aria-label="Article formatting" className="flex flex-wrap gap-1.5">
+                {([
+                  ['h2', 'H2 heading'], ['h3', 'H3 heading'], ['paragraph', 'Paragraph'],
+                  ['bold', 'Bold'], ['italic', 'Italic'], ['bullets', 'Bullet list'],
+                  ['numbers', 'Numbered list'], ['link', 'Link'], ['quote', 'Quote'],
+                ] as [BlogFormat, string][]).map(([format, label]) => (
+                  <button key={format} type="button" onClick={() => applyFormat(format)}
+                    className="rounded-lg border border-warm-300 bg-warm-50 px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-warm-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt">
+                    {label}
+                  </button>
+                ))}
               </div>
 
               <textarea
                 id="blogContent"
+                ref={contentRef}
+                aria-describedby="blogFormattingHelp"
                 rows={12}
                 value={contentRaw}
                 onChange={(e) => handleContentChange(e.target.value)}
-                placeholder="Write your article paragraphs here. Leave a blank line between paragraphs to separate them cleanly.&#10;&#10;Second paragraph discussing technical architecture, social campaign workflows, or case study metrics.&#10;&#10;Third paragraph concluding with actionable client recommendations."
+                placeholder="## Section heading&#10;&#10;Write a paragraph with **bold** or *italic* emphasis.&#10;&#10;### Subsection heading&#10;&#10;- First item&#10;- Second item"
                 className="w-full p-4 rounded-xl border border-warm-300 text-xs sm:text-sm font-normal text-ink placeholder:text-ink-300 focus:outline-none focus:border-[#FF5722] transition-colors font-mono leading-relaxed"
               />
+
+              <details id="blogFormattingHelp" className="rounded-xl bg-warm-50 p-3 text-xs leading-relaxed text-ink-600">
+                <summary className="cursor-pointer font-bold text-ink">Formatting guide</summary>
+                <p className="mt-2">Use the article title field for the only H1. Start sections with ## and subsections with ###. Separate paragraphs with a blank line.</p>
+                <pre className="mt-2 whitespace-pre-wrap break-words font-mono">{'## Section heading\n\nA paragraph with **bold**, *italic*, and [descriptive link text](https://example.com).\n\n### Subsection heading\n\n- First bullet\n- Second bullet\n\n1. First step\n2. Second step\n\n> A quotation or useful note.'}</pre>
+                <p className="mt-2">Keep list items on consecutive lines; numbered lists need at least two items. Lists are single-level. Replace the example link URL. HTML is displayed as text. Plain numbered section titles stay as text unless you explicitly apply H2 or H3. Use Live Preview to check the same formatting shown publicly.</p>
+              </details>
 
               <div className="flex items-center justify-between text-[11px] text-ink-400 pt-1">
                 <span>
@@ -670,7 +704,7 @@ export default function BlogEditor({ initialPost, isNew = false }: BlogEditorPro
           <div className="p-3.5 rounded-xl bg-cobalt-50 border border-cobalt-200 flex items-center justify-between text-xs text-cobalt-900">
             <div className="flex items-center gap-2 font-bold">
               <Eye className="w-4 h-4 text-cobalt" />
-              <span>Live Article Preview (Matches Exact Public Page Layout)</span>
+              <span>Article Preview (Same Content Formatting as Public Page)</span>
             </div>
             <button
               type="button"
@@ -749,7 +783,7 @@ export default function BlogEditor({ initialPost, isNew = false }: BlogEditorPro
               {/* Content Layout: 8 cols Article Body + 4 cols Sticky Sidebar */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start pt-4">
                 {/* Left Column: Article Body (8 cols) */}
-                <article className="lg:col-span-8 space-y-8 text-base sm:text-lg text-slate-700 leading-relaxed font-normal">
+                <article className="lg:col-span-8 min-w-0 space-y-8 text-base sm:text-lg text-slate-700 leading-relaxed font-normal">
                   {/* Excerpt Lead */}
                   <p className="text-lg sm:text-xl font-medium text-ink leading-relaxed border-l-4 border-[#FF5722] pl-5 italic">
                     {currentPost.excerpt}
